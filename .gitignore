@@ -221,3 +221,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ------------------------------------------------------------
+# Project-specific rules (CSC3074 Lost & Found)
+# ------------------------------------------------------------
+# AWS / Learner Lab keys and credentials
+*.pem
+*.ppk
+labsuser*
+.aws/
+credentials
+
+# Keep the example env file, ignore real ones
+.env.*
+!.env.example
+
+# Local notes and tooling (not part of the project)
+CLAUDE.md
+
+# Build artefacts (e.g. Lambda deployment packages)
+*.zip
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

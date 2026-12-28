@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Campus Lost & Found - data layer (S3, RDS, EC2 Instance Connect Endpoint)
+Description: Campus Lost & Found - data layer (S3, RDS)
 
 Parameters:
   ProjectName:

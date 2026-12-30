@@ -33,7 +33,10 @@ class ReportTest(unittest.TestCase):
         photo.seek(0)
         data = dict(csrf=self.token, item_type="lost", title="Keys", location="Library",
                     description="Silver key ring", photo=(photo, "../../unsafe.png"))
-        return self.client.post("/report", data={**data, **changes})
+        response = self.client.post("/report", data={**data, **changes})
+        # Werkzeug may spool a large multipart test request to a temporary file.
+        self.addCleanup(response.request.input_stream.close)
+        return response
 
     def check_empty(self):
         with self.app.app_context():

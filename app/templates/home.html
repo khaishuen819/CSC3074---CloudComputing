@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block main %}
+  <section class="hero">
+    <div class="intro">
+      <div class="eyebrow">{{ icon('school') }} Sunway University</div>
+      <h1>Lost something?<br><span>Found something?</span></h1>
+      <p>Help lost items find their way back on campus.</p>
+      <div class="actions">
+        <a class="button" href="{{ url_for('reports.report', type='lost') }}">{{ icon('search') }} I lost an item</a>
+        <a class="button light" href="{{ url_for('reports.report', type='found') }}">{{ icon('tag') }} I found an item</a>
+      </div>
+    </div>
+    <img class="hero-art" src="{{ url_for('static', filename='belongings.svg') }}" alt="">
+  </section>
+  <section id="recent">
+    {% for message in get_flashed_messages() %}<p class="success" role="status">{{ icon('check') }} {{ message }}</p>{% endfor %}
+    <div class="section-heading">
+      <h2>Recent reports</h2>
+      <a class="browse-link" href="{{ url_for('reports.browse') }}">{{ icon('search') }} Browse all items</a>
+    </div>
+    {% if items %}
+      {% include '_cards.html' %}
+    {% else %}
+    <div class="empty">
+      <svg aria-hidden="true" width="82" height="70" viewBox="0 0 92 76" fill="none" stroke="#172f40" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="47" cy="67" rx="35" ry="5" fill="#e1e9ec" stroke="none"/>
+        <path fill="#9fdbcd" d="m14 40 11-24h40l12 24v23H14Z"/>
+        <g transform="rotate(9 48 31)"><rect x="28" y="7" width="37" height="45" rx="4" fill="white"/><path d="M36 17h20M36 24h13" opacity=".55"/></g>
+        <path fill="#ffcf65" d="M12 38h21l4 9h16l5-9h21l-3 22q0 4-5 4H20q-5 0-5-4Z"/>
+        <path d="M4 23l6 3m3-13 4 6m60 3 6-5m-3 12 8-1"/>
+      </svg>
+      <div><h3>No reports yet</h3><p>Lost or found an item? Post the first report.</p></div>
+    </div>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  {% if name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+  {% elif name == 'pin' %}<path d="M20 10q0 4-8 12Q4 14 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
+  {% elif name == 'help' %}<circle cx="12" cy="12" r="9.5"/><path d="M9.4 9a2.65 2.65 0 1 1 4 2.4Q12 12.2 12 14m0 3v.1"/>
+  {% elif name == 'school' %}<path d="m2 9 10-6 10 6H2Zm1 12h18M5 12v6m5-6v6m4-6v6m5-6v6"/>
+  {% elif name == 'search' %}<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+  {% elif name == 'tag' %}<path d="M3 4q0-1 1-1h8l9 9q1 1 0 2l-7 7q-1 1-2 0l-9-9Z"/><circle cx="8" cy="8" r="1.3"/>
+  {% elif name == 'back' %}<path d="M21 12H3m7 7-7-7 7-7"/>
+  {% elif name == 'close' %}<path d="m6 6 12 12M18 6 6 18"/>
+  {% elif name == 'camera' %}<path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v10q0 1-2 1H4q-2 0-2-1V9q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/>
+  {% elif name == 'check' %}<path d="m4 12 5 5L20 6"/>
+  {% endif %}
+</svg>
+{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CampusFind · Sunway University Lost &amp; Found{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <header>
+    <nav class="wrap">
+      <a class="brand" href="{{ url_for('reports.home') }}"><img src="{{ url_for('static', filename='mark.svg') }}" width="41" height="41" alt="">CampusFind</a>
+      <button class="text-button" id="help" aria-haspopup="dialog">{{ icon('help') }}<span>How it works</span></button>
+      {% block action %}<a class="button small" href="{{ url_for('reports.report') }}">{{ icon('plus') }} Report an item</a>{% endblock %}
+    </nav>
+  </header>
+  <main class="wrap">{% block main %}{% endblock %}</main>
+  {% if request.blueprint != 'admin' %}
+  <footer class="wrap site-footer">
+    <span>CampusFind</span>
+    {% if g.admin %}
+      <a class="browse-link" href="{{ url_for('admin.dashboard') }}">Admin dashboard</a>
+      {% include '_logout.html' %}
+    {% else %}
+      <a class="browse-link" href="{{ url_for('admin.login') }}">Admin login</a>
+    {% endif %}
+  </footer>
+  {% endif %}
+  <dialog aria-labelledby="help-title">
+    <form method="dialog"><button aria-label="Close" class="close">{{ icon('close') }}</button></form>
+    <h2 id="help-title">How it works</h2>
+    <ol>
+      <li><strong>Browse all items.</strong> Search by name, description or location. Filter by lost or found.</li>
+      <li><strong>Post an item.</strong> Choose lost or found, then add details and a photo. A reference photo works for a lost item.</li>
+      <li><strong>Keep private details out.</strong> Leave out phone numbers, ID numbers and a detail the owner can use to prove the item is theirs.</li>
+    </ol>
+  </dialog>
+</body>
+</html>

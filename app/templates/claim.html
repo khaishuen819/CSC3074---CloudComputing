@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Confirm return · CampusFind{% endblock %}
+{% block action %}{% include '_logout.html' %}{% endblock %}
+{% block main %}
+  <section class="form-wrap">
+    <a class="back" href="{{ url_for('reports.browse') }}">{{ icon('back') }} Back to items</a>
+    <h1>Mark as claimed?</h1>
+    <p>Confirm only after the owner has received the item.</p>
+    <article class="claim-review">
+      <img src="{{ url_for('reports.item_photo', item_id=item.id) }}" alt="{{ item.title }}">
+      <div class="details">
+        <span class="badge {{ item.item_type }}">{{ item.item_type|capitalize }}</span>
+        <h2>{{ item.title }}</h2>
+        <p class="location">{{ icon('pin') }} {{ item.location }}</p>
+        <p class="description">{{ item.description }}</p>
+        <small>Report #{{ item.id }} · Posted {{ item.created_at|campus_time }}</small>
+      </div>
+    </article>
+    <p>The report will stay visible with a <strong>Claimed</strong> badge. You cannot undo this in the app.</p>
+    <form class="submit claim-submit" action="{{ url_for('admin.claim', item_id=item.id) }}" method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <a class="back" href="{{ url_for('reports.browse') }}">Cancel</a>
+      <button class="button" type="submit">{{ icon('check') }} Confirm return</button>
+    </form>
+  </section>
+{% endblock %}

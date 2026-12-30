@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Report an item · CampusFind{% endblock %}
+{% block action %}{% endblock %}
+{% block main %}
+  <div class="form-wrap">
+    <a class="back" href="{{ url_for('reports.home') }}">{{ icon('back') }} Back to home</a>
+    <h1>Report an item</h1>
+    <p>All fields are required. Your report will be visible to everyone.</p>
+    {% if errors %}
+    <div class="errors" role="alert">
+      {% for message in errors.values() %}<div>{{ message }}</div>{% endfor %}
+      {% if 'photo' not in errors and 'form' not in errors %}Please select your photo again.{% endif %}
+    </div>
+    {% endif %}
+    <form id="report" method="post" enctype="multipart/form-data" action="{{ url_for('reports.report') }}">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <fieldset>
+        <legend>What happened?</legend>
+        <div class="options">
+        {% for kind, symbol in [('lost','search'),('found','tag')] %}
+          <label><input type="radio" name="item_type" value="{{ kind }}" {% if fields.item_type == kind %}checked{% endif %} required>
+            <span>{{ icon(symbol) }} I {{ kind }} an item</span></label>
+        {% endfor %}
+        </div>
+      </fieldset>
+      <div class="inputs">
+        <label>Item name<input name="title" value="{{ fields.title }}" placeholder="e.g. Blue water bottle" maxlength="150" required></label>
+        <label>Campus location<input name="location" value="{{ fields.location }}" placeholder="e.g. Library, Level 2" maxlength="150" required></label>
+      </div>
+      <label>Description<textarea name="description" maxlength="1000" rows="3" placeholder="When did you last see it? What does it look like?" required>{{ fields.description }}</textarea></label>
+      <div>
+        <label for="photo">Item photo</label>
+        <span class="hint">A reference photo is fine for a lost item. Hide any personal details.</span>
+        <label class="upload">
+          <input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+          <img id="preview" alt="Selected item" hidden>
+          <span class="camera">{{ icon('camera') }}</span>
+          <span><strong id="file-name">Choose a photo</strong><small>JPG, PNG or WebP · Up to 5 MB</small></span>
+        </label>
+      </div>
+      <div class="submit"><a class="back" href="{{ url_for('reports.home') }}">Cancel</a><button class="button" type="submit">Post report {{ icon('plus') }}</button></div>
+    </form>
+  </div>
+{% endblock %}

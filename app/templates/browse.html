@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Browse items · CampusFind{% endblock %}
+{% block main %}
+  <section class="browse">
+    <a class="back" href="{{ url_for('reports.home') }}">{{ icon('back') }} Back to home</a>
+    <div class="search-panel">
+      <h1>Browse items</h1>
+      <form role="search" method="get" action="{{ url_for('reports.browse') }}">
+        <label>Search reports
+          <input type="search" name="q" value="{{ query }}" maxlength="150" placeholder="Item name, description or location">
+        </label>
+        <label>Report type
+          <select name="type">
+            <option value="">All reports</option>
+            {% for value in ['lost', 'found'] %}
+              <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ value|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="button" type="submit">{{ icon('search') }} Search</button>
+      </form>
+    </div>
+    <div class="section-heading">
+      <h2>{{ total }} report{{ '' if total == 1 else 's' }}</h2>
+      {% if query or kind %}
+        <a class="browse-link" href="{{ url_for('reports.browse') }}">{{ icon('close') }} Clear filters</a>
+      {% endif %}
+    </div>
+    {% if items %}
+      {% include '_cards.html' %}
+    {% elif query or kind %}
+      <div class="empty"><div><h3>No matching reports</h3><p>Try another keyword or change the report type.</p></div></div>
+    {% else %}
+      <div class="empty"><div><h3>No reports yet</h3><p>Lost or found an item? Post the first report.</p></div></div>
+    {% endif %}
+    {% if pages > 1 %}
+      <nav class="pagination" aria-label="Report pages">
+        {% if page > 1 %}
+          <a class="browse-link" rel="prev" href="{{ url_for('reports.browse', q=query, type=kind, page=page-1) }}">Previous</a>
+        {% endif %}
+        <span>Page {{ page }} of {{ pages }}</span>
+        {% if page < pages %}
+          <a class="browse-link" rel="next" href="{{ url_for('reports.browse', q=query, type=kind, page=page+1) }}">Next</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </section>
+{% endblock %}

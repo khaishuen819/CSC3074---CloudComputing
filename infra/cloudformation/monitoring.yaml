@@ -1,0 +1,98 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Campus Lost & Found - CloudWatch alarms and SNS alerts
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lostfound
+  AlertEmail1:
+    Type: String
+  AlertEmail2:
+    Type: String
+    Default: ''
+  AlertEmail3:
+    Type: String
+    Default: ''
+  AsgName:
+    Type: String
+    Default: dummy-asg
+  LoadBalancerFullName:
+    Type: String
+    Default: app/dummy/0000000000000000
+  TargetGroupFullName:
+    Type: String
+    Default: targetgroup/dummy/0000000000000000
+  DBInstanceId:
+    Type: String
+    Default: lostfound-db
+
+Conditions:
+  HasEmail2: !Not [!Equals [!Ref AlertEmail2, '']]
+  HasEmail3: !Not [!Equals [!Ref AlertEmail3, '']]
+
+Resources:
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub '${ProjectName}-alerts'
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail1
+        - !If [HasEmail2, {Protocol: email, Endpoint: !Ref AlertEmail2}, !Ref 'AWS::NoValue']
+        - !If [HasEmail3, {Protocol: email, Endpoint: !Ref AlertEmail3}, !Ref 'AWS::NoValue']
+
+  HighCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-high-cpu'
+      AlarmDescription: Average ASG CPU above 70% for 5 minutes
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: AutoScalingGroupName
+          Value: !Ref AsgName
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 70
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  UnhealthyHostAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-unhealthy-hosts'
+      AlarmDescription: At least one unhealthy target for 2 minutes
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - Name: TargetGroup
+          Value: !Ref TargetGroupFullName
+        - Name: LoadBalancer
+          Value: !Ref LoadBalancerFullName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  RdsLowStorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${ProjectName}-rds-low-storage'
+      AlarmDescription: RDS free storage below 2 GB
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !Ref DBInstanceId
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2147483648
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]

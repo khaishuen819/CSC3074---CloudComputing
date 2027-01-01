@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 350" fill="none">
+ <defs>
+  <path id="shine" d="M0-14Q1-2 12 0 1 2 0 14-2 2-12 0-2-2 0-14Z"/>
+  <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#153449" opacity=".22"/></pattern>
+ </defs>
+ <g stroke="#152f40" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M97 205C55 141 139 43 237 29c94-13 163 23 205 89 52 81 12 173-76 186-83 13-218-17-269-99Z" stroke="none" fill="#ffd465" opacity=".82"/>
+  <path d="M26 212C79 252 195 188 166 103 124-18 34 91 127 111 247 137 358 3 478 72 540 108 506 228 420 206" stroke-dasharray="7 10" stroke-width="2.8"/>
+  <path d="M91 310q167-18 383 0-129 25-383 0" fill="#eab341" stroke="none"/>
+  <!-- Headphones with split cushions -->
+  <g transform="translate(43 57) rotate(-22 69 70)">
+   <path d="M4 95V67a65 65 0 1 1 130 0v26h-12V65a53 53 0 1 0-106 0v30Z" fill="#fffdf6"/>
+   <path d="M0 58a69 69 0 0 1 138 0l-18 3a51 51 0 0 0-102 0Z" fill="#b5a1f3"/>
+   <path d="M11 45Q19 14 55 6" stroke="#eee7ff" stroke-width="5"/>
+   <path d="M7 67h8m108 0h8" stroke-width="3"/>
+   <g transform="rotate(-9 20 102)">
+    <rect x="-4" y="83" width="34" height="52" rx="16" fill="#a08cdc"/>
+    <rect x="12" y="77" width="25" height="64" rx="11" fill="#d6c6ff"/>
+    <path d="M21 88v23" stroke="#fff" stroke-width="4"/>
+   </g>
+   <g transform="rotate(9 120 102)">
+    <rect x="108" y="83" width="34" height="52" rx="16" fill="#a08cdc"/>
+    <rect x="101" y="77" width="25" height="64" rx="11" fill="#d6c6ff"/>
+    <path d="M110 89v22" stroke="#fff"/>
+   </g>
+  </g>
+  <!-- Backpack straps, carry loop and main panels -->
+  <g transform="rotate(8 294 189)">
+   <path d="M244 119c-55-53-85-7-80 72l17 67 34 2-17-89q0-40 28-15Z" fill="#165d64"/>
+   <path d="M254 91c-7-64 73-75 76-6l-17-2c-2-41-47-36-42 5Z" fill="#fb8d61"/>
+   <path d="M187 266l6-99Q194 65 284 65q89 0 99 97l10 104q2 34-35 35H222q-38-1-35-35Z" fill="#248d84"/>
+   <path d="M192 170Q202 63 290 72q-62 14-64 95l-4 130-29-12Z" fill="url(#dots)" stroke="none"/>
+   <path d="M222 281l3-116q4-94 82-94 76 2 86 94l10 99q4 35-30 36H244q-22-1-22-19Z" fill="#6ed5bd"/>
+   <path d="M223 258q3 24 32 24h108q29-1 37-30l3 19q0 29-30 29H244q-23-1-22-19Z" fill="#3cb4a2" stroke="none"/>
+   <path d="M202 171q4-85 68-99" stroke-width="3"/>
+   <path d="M260 107q14-19 43-20" stroke="#baf2da" stroke-width="6"/>
+   <path d="M189 198q7 6 33 2l-1 77-26-4q-13-2-11-18Z" fill="#46b39e"/>
+   <path d="M186 212q12 6 34 4" stroke-width="3"/>
+   <rect x="250" y="181" width="132" height="87" rx="24" fill="#37a596"/>
+   <rect x="257" y="181" width="126" height="79" rx="21" fill="#92e0c5"/>
+   <path d="M258 204h124"/>
+   <path d="M264 212h111" stroke-width="2" stroke-dasharray="4 5"/>
+   <path d="M277 205l-4 22 12 1-3-23Z" fill="#ff9060" stroke-width="3"/>
+   <path d="M296 132l16-18 17 18-17 19Z" fill="#ffac6c" stroke-width="3.5"/>
+   <path d="M309 129v8m7-8v8" stroke-width="2.5"/>
+   <path d="M206 140l-7 22 12 2-1-24Z" fill="#ff9469" stroke-width="3"/>
+   <path d="M367 118q12 20 13 45" stroke="#419e90" stroke-width="4"/>
+  </g>
+  <!-- Coral notebook -->
+  <g transform="translate(78 230) rotate(-13 83 38)">
+   <path fill="#ef6950" d="M10 14h140l16 64H17Q0 78 1 64V26Q0 14 10 14Z"/>
+   <path fill="#fffaf0" d="M9 50h151l2 21H15Q1 71 2 59q0-7 7-9Z"/>
+   <path fill="#ff8565" d="M11 0h129q6 0 8 5l18 50H12Q4 55 2 64L1 12Q0 0 11 0Z"/>
+   <path d="M21 1l10 53" stroke-width="3"/>
+   <path d="M37 63h109" stroke-width="2" opacity=".55"/>
+   <path d="M119 60h17l2 27-10-7-8 7Z" fill="#9e89e0" stroke-width="3"/>
+   <path d="M52 16h63l5 18H57Z" fill="#ffead1" stroke-width="2.8"/>
+  </g>
+  <!-- Keyring -->
+  <g transform="translate(445 123) rotate(28)">
+   <path d="M-6 57h17v78l-10 11-9-9v-14h-9v-12l9-1v-8h-9V92h11Z" fill="#ffb338"/>
+   <path d="M4 82v47" stroke-width="2.6"/>
+   <circle cy="55" r="27" fill="#ff895e"/><circle cy="46" r="7" fill="#fff4cf" stroke-width="3"/>
+   <path d="M-12 42q-20-7-20-28a30 30 0 1 1 33 31" stroke-width="10"/><path d="M-12 42q-20-7-20-28a30 30 0 1 1 33 31" stroke="#fffcf4" stroke-width="4"/>
+  </g>
+  <g fill="#fffdf1" stroke-width="3">
+    <use href="#shine" x="195" y="42"/><use href="#shine" x="490" y="230"/><use href="#shine" x="50" y="269"/>
+  </g>
+  <path d="M369 58l6-19m9 27 19-16M26 146l-14-4m13-7-9-10m444 162 15 7m-21 3 8 11" stroke-width="4"/>
+ </g>
+</svg>

@@ -1,0 +1,31 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Campus Lost & Found - Session Manager access (delete after each session)
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  PrivateSubnet1Id:
+    Type: AWS::EC2::Subnet::Id
+  VpceSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+
+Resources:
+  SsmEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VpcId
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssm'
+      SubnetIds: [!Ref PrivateSubnet1Id]
+      SecurityGroupIds: [!Ref VpceSecurityGroupId]
+      PrivateDnsEnabled: true
+
+  SsmMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VpcId
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssmmessages'
+      SubnetIds: [!Ref PrivateSubnet1Id]
+      SecurityGroupIds: [!Ref VpceSecurityGroupId]
+      PrivateDnsEnabled: true

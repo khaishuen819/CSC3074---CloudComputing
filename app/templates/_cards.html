@@ -1,0 +1,19 @@
+<div class="cards">
+  {% for item in items %}
+  <article>
+    <img src="{{ url_for('reports.item_photo', item_id=item.id) }}" alt="{{ item.title }}" loading="lazy">
+    <div class="details">
+      <span class="badge {{ item.item_type }}">{{ item.item_type|capitalize }}</span>
+      {% if item.claimed_by != none %}<span class="badge">Claimed</span>{% endif %}
+      <h3>{{ item.title }}</h3>
+      <p class="location">{{ icon('pin') }} {{ item.location }}</p>
+      <p class="description">{{ item.description }}</p>
+      <small>Posted {{ item.created_at|campus_time }}</small>
+      {% if g.admin and item.claimed_by is none %}
+        <a class="button small claim-link" href="{{ url_for('admin.claim', item_id=item.id) }}"
+           aria-label="Mark as claimed — {{ item.title }}">{{ icon('check') }} Mark as claimed</a>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>

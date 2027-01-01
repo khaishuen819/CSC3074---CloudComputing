@@ -231,6 +231,7 @@ __marimo__/
 labsuser*
 .aws/
 credentials
+app-config.json
 
 # Keep the example env file, ignore real ones
 .env.*

@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Admin login · CampusFind{% endblock %}
+{% block action %}{% endblock %}
+{% block main %}
+  <div class="form-wrap login-wrap">
+    <a class="back" href="{{ url_for('reports.home') }}">{{ icon('back') }} Back to home</a>
+    <h1>Admin login</h1>
+    <p>For campus staff managing lost and found reports.</p>
+    {% if error %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+    <form class="login-form" method="post" action="{{ url_for('admin.login') }}">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <label>Username
+        <input type="text" name="username" value="{{ username }}" maxlength="64" autocomplete="username" required>
+      </label>
+      <label>Password
+        <input type="password" name="password" maxlength="256" autocomplete="current-password" required>
+      </label>
+      <button class="button" type="submit">Sign in</button>
+    </form>
+    <a class="browse-link" href="{{ url_for('reports.browse') }}">{{ icon('search') }} Browse items without signing in</a>
+  </div>
+{% endblock %}

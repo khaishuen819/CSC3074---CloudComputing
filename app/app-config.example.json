@@ -1,0 +1,10 @@
+{
+  "DB_HOST": "<rds-endpoint>",
+  "DB_PORT": 3306,
+  "DB_NAME": "lostfound",
+  "DB_USER": "lf_app",
+  "DB_PASSWORD": "<set-in-S3-only>",
+  "S3_BUCKET_NAME": "<bucket-name>",
+  "FLASK_SECRET_KEY": "<64-char-random-hex>",
+  "PRESIGNED_URL_EXPIRY": 300
+}

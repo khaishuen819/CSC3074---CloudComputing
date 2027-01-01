@@ -1,0 +1,387 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Campus Lost and Found - network stack. Creates the VPC, 2 public and 2 private
+  subnets across 2 Availability Zones, routing, the S3 Gateway Endpoint and the
+  4 security groups. Deploy this stack first; other stacks use its Outputs.
+
+# ------------------------------------------------------------
+# PARAMETERS: values that can change without editing the template
+# ------------------------------------------------------------
+Parameters:
+  ProjectName:
+    Type: String
+    Default: lostfound
+    AllowedPattern: "^[a-z][a-z0-9-]{1,20}$"
+    ConstraintDescription: 2-21 characters, lowercase letters, numbers and hyphens, starting with a letter.
+    Description: Prefix for resource names and exported outputs.
+
+  AvailabilityZone1:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1a
+    Description: Availability Zone for public subnet 1 and private subnet 1.
+
+  AvailabilityZone2:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1b
+    Description: Availability Zone for public subnet 2 and private subnet 2. Must differ from zone 1.
+
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: IP range of the whole VPC.
+
+  PublicSubnet1Cidr:
+    Type: String
+    Default: 10.0.1.0/24
+    Description: IP range of public subnet 1 (ALB).
+
+  PublicSubnet2Cidr:
+    Type: String
+    Default: 10.0.2.0/24
+    Description: IP range of public subnet 2 (ALB).
+
+  PrivateSubnet1Cidr:
+    Type: String
+    Default: 10.0.11.0/24
+    Description: IP range of private subnet 1 (EC2, RDS, EC2 Instance Connect Endpoint).
+
+  PrivateSubnet2Cidr:
+    Type: String
+    Default: 10.0.12.0/24
+    Description: IP range of private subnet 2 (EC2, RDS subnet group).
+
+  S3PrefixListId:
+    Type: String
+    AllowedPattern: "^pl-[0-9a-f]+$"
+    ConstraintDescription: Must be a prefix list ID that starts with pl-
+    Description: >-
+      ID of the AWS-managed S3 prefix list. Find it in the VPC console under
+      Managed prefix lists, named com.amazonaws.us-east-1.s3 (for us-east-1).
+
+Rules:
+  # Stops the deployment if both zones are the same, because that would break high availability.
+  ZonesMustDiffer:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AvailabilityZone1, !Ref AvailabilityZone2]]
+        AssertDescription: Choose two different Availability Zones.
+
+Resources:
+  # ------------------------------------------------------------
+  # VPC AND INTERNET GATEWAY
+  # ------------------------------------------------------------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      # Both DNS settings are needed so instances can resolve the S3 and RDS names.
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-vpc"
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-igw"
+
+  InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  # ------------------------------------------------------------
+  # SUBNETS: one public and one private subnet in each zone
+  # ------------------------------------------------------------
+  # MapPublicIpOnLaunch is false everywhere. The ALB receives its own public
+  # addresses, so no EC2 instance gets a public IP by accident.
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref AvailabilityZone1
+      CidrBlock: !Ref PublicSubnet1Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-public-1"
+
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref AvailabilityZone2
+      CidrBlock: !Ref PublicSubnet2Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-public-2"
+
+  PrivateSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref AvailabilityZone1
+      CidrBlock: !Ref PrivateSubnet1Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-private-1"
+
+  PrivateSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref AvailabilityZone2
+      CidrBlock: !Ref PrivateSubnet2Cidr
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-private-2"
+
+  # ------------------------------------------------------------
+  # ROUTE TABLES: these decide which subnets are public or private
+  # ------------------------------------------------------------
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-public-rt"
+
+  # This route is what makes the public subnets public.
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    # The gateway must be attached to the VPC before a route can use it.
+    DependsOn: InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  # No 0.0.0.0/0 route here on purpose: private subnets have no internet path
+  # and the design uses no NAT Gateway. The S3 endpoint adds its own route.
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-private-rt"
+
+  PublicSubnet1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet1
+      RouteTableId: !Ref PublicRouteTable
+
+  PublicSubnet2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet2
+      RouteTableId: !Ref PublicRouteTable
+
+  PrivateSubnet1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet1
+      RouteTableId: !Ref PrivateRouteTable
+
+  PrivateSubnet2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet2
+      RouteTableId: !Ref PrivateRouteTable
+
+  # ------------------------------------------------------------
+  # S3 GATEWAY ENDPOINT: private path from the app servers to S3
+  # ------------------------------------------------------------
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Gateway
+      VpcId: !Ref Vpc
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      RouteTableIds:
+        - !Ref PrivateRouteTable
+
+  # ------------------------------------------------------------
+  # SECURITY GROUPS
+  # Traffic flow: internet -> ALB-SG -> EC2-SG -> RDS-SG
+  # Admin flow:   EIC-SG -> EC2-SG
+  #
+  # Each group has at least one outbound rule written inside it. Without one,
+  # AWS adds a default rule that allows all outbound traffic.
+  # ------------------------------------------------------------
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ALB-SG - public web traffic to the load balancer
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        # Port 443 is added here when HTTPS is built (planned enhancement).
+        - Description: HTTP from the internet
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+      SecurityGroupEgress:
+        - Description: Forward requests and health checks to Flask
+          IpProtocol: tcp
+          FromPort: 5000
+          ToPort: 5000
+          DestinationSecurityGroupId: !GetAtt Ec2SecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-alb-sg"
+
+  # The rules that link EC2-SG to other groups are separate resources below.
+  Ec2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EC2-SG - Flask app servers
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - Description: HTTPS to S3 only, through the gateway endpoint
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationPrefixListId: !Ref S3PrefixListId
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-ec2-sg"
+
+  RdsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: RDS-SG - MySQL database
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: MySQL from the app servers only
+          IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !GetAtt Ec2SecurityGroup.GroupId
+      SecurityGroupEgress:
+        # Placeholder rule to localhost. It replaces the default allow-all rule,
+        # so the database cannot start outbound connections. Replies still work.
+        - Description: No outbound access
+          IpProtocol: "-1"
+          CidrIp: 127.0.0.1/32
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-rds-sg"
+
+  # Used by the EC2 Instance Connect Endpoint, which is created in another stack.
+  EicSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EIC-SG - EC2 Instance Connect Endpoint, no inbound rules
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - Description: SSH to the app servers only
+          IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          DestinationSecurityGroupId: !GetAtt Ec2SecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-eic-sg"
+
+  # ------------------------------------------------------------
+  # EC2-SG RULES THAT POINT TO OTHER GROUPS
+  # Kept separate to avoid a circular dependency: the other groups already
+  # refer to EC2-SG, so EC2-SG cannot refer back to them inside itself.
+  # ------------------------------------------------------------
+  Ec2IngressFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      Description: Flask traffic from the ALB only
+      GroupId: !GetAtt Ec2SecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 5000
+      ToPort: 5000
+      SourceSecurityGroupId: !GetAtt AlbSecurityGroup.GroupId
+
+  Ec2IngressFromEic:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      Description: SSH from the EC2 Instance Connect Endpoint only
+      GroupId: !GetAtt Ec2SecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      SourceSecurityGroupId: !GetAtt EicSecurityGroup.GroupId
+
+  Ec2EgressToRds:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      Description: MySQL to the database only
+      GroupId: !GetAtt Ec2SecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      DestinationSecurityGroupId: !GetAtt RdsSecurityGroup.GroupId
+
+# ------------------------------------------------------------
+# OUTPUTS: IDs that the other stacks need
+# Copy them into another stack's parameters, or read them with Fn::ImportValue.
+# ------------------------------------------------------------
+Outputs:
+  VpcId:
+    Description: VPC ID
+    Value: !Ref Vpc
+    Export:
+      Name: !Sub "${ProjectName}-VpcId"
+
+  PublicSubnet1Id:
+    Description: Public subnet 1 (ALB)
+    Value: !Ref PublicSubnet1
+    Export:
+      Name: !Sub "${ProjectName}-PublicSubnet1Id"
+
+  PublicSubnet2Id:
+    Description: Public subnet 2 (ALB)
+    Value: !Ref PublicSubnet2
+    Export:
+      Name: !Sub "${ProjectName}-PublicSubnet2Id"
+
+  PrivateSubnet1Id:
+    Description: Private subnet 1 (EC2, RDS, EC2 Instance Connect Endpoint)
+    Value: !Ref PrivateSubnet1
+    Export:
+      Name: !Sub "${ProjectName}-PrivateSubnet1Id"
+
+  PrivateSubnet2Id:
+    Description: Private subnet 2 (EC2, RDS subnet group)
+    Value: !Ref PrivateSubnet2
+    Export:
+      Name: !Sub "${ProjectName}-PrivateSubnet2Id"
+
+  AlbSecurityGroupId:
+    Description: ALB-SG ID
+    Value: !GetAtt AlbSecurityGroup.GroupId
+    Export:
+      Name: !Sub "${ProjectName}-AlbSecurityGroupId"
+
+  Ec2SecurityGroupId:
+    Description: EC2-SG ID
+    Value: !GetAtt Ec2SecurityGroup.GroupId
+    Export:
+      Name: !Sub "${ProjectName}-Ec2SecurityGroupId"
+
+  RdsSecurityGroupId:
+    Description: RDS-SG ID
+    Value: !GetAtt RdsSecurityGroup.GroupId
+    Export:
+      Name: !Sub "${ProjectName}-RdsSecurityGroupId"
+
+  EicSecurityGroupId:
+    Description: EIC-SG ID
+    Value: !GetAtt EicSecurityGroup.GroupId
+    Export:
+      Name: !Sub "${ProjectName}-EicSecurityGroupId"

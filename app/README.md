@@ -32,7 +32,7 @@ Use `app/schema_local.sql` for SQLite and `app/schema.sql` for RDS MySQL.
 Keep the columns in sync when changing the schema. The local setup creates
 missing tables only. It does not alter existing tables.
 
-Leave `CONFIG_BUCKET` unset for local testing. Setting it disables SQLite to
+Leave both `CONFIG_BUCKET` and `CONFIG_KEY` unset for local testing. Cloud mode disables SQLite to
 prevent a deployed instance from saving listings to its own disk. The RDS
 connection and S3 photo uploads are still pending.
 
@@ -80,9 +80,42 @@ The report stays visible to everyone with a **Claimed** badge.
 The database records the confirming admin's ID in `items.claimed_by`. Only the
 first confirmation changes the record. There is no undo action in the app.
 
-## Planned application features
-- S3 integration for photo uploads (boto3)
-- RDS MySQL connection and database schema
+## AWS configuration
+
+For cloud startup set `AWS_REGION`, `CONFIG_BUCKET` and `CONFIG_KEY` (for example
+`config/app-config.json`). Use the EC2 role to read the private object. Fill the
+fields from `app-config.example.json` only in the private configuration. Never
+commit actual credentials. The Flask secret must be 64 random hexadecimal
+characters shared across instances. Restart the app to reload the settings.
+
+Startup fails if the object is inaccessible or invalid. Leave both configuration
+variables unset for local work and tests.
+
+## S3 photos
+
+Cloud uploads send the validated JPEG to a private object under items/.
+The database stores only the key. Photo requests redirect to a signed GET
+URL for the configured lifetime (300 seconds in the example). The application
+requires PutObject and GetObject for photos. An upload failure rolls back the
+listing. If a database commit fails after upload, reconcile the logged key
+against the database before manual cleanup. The app has no delete permission.
+
+## RDS setup and checks
+
+1. During AMI preparation, install the [AWS RDS CA bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)
+   for the deployment region at `/etc/campusfind/rds-bundle.pem` or set
+   `RDS_CA_BUNDLE` to its path. Use the RDS endpoint hostname for DB_HOST.
+2. From an authorised host in the VPC, use a database administrator to run
+   `app/schema.sql` against the lostfound database. Provision `lf_app` separately
+   with TLS required. It needs SELECT and INSERT on users and items, plus
+   UPDATE on items.claimed_by. Store only the application credentials in the
+   private configuration. Do not use the master account in Flask.
+3. With cloud settings enabled on EC2 run `python -m flask --app app check-db`
+   to verify TLS and read access without changing records. The health endpoint
+   alone does not check RDS. Run `python -m flask --app app create-admin admin`
+   once for the new database. Local records and photos are not migrated.
+4. Post a sample report, check the S3 object and MySQL row, then confirm the
+   photo and claim status persist across app instances. Record actual results.
 
 The app must be **stateless**. Photos go to S3 and all instances share the
 same `FLASK_SECRET_KEY` from the private S3 configuration file. On EC2,

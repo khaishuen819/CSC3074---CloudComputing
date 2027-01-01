@@ -3,7 +3,9 @@ import tempfile
 import unittest
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from botocore.exceptions import ClientError, NoCredentialsError
 
 from PIL import Image
 
@@ -42,6 +44,65 @@ class ReportTest(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(get_db().execute("SELECT count(*) FROM items").fetchone()[0], 0)
         self.assertEqual(list(self.photos.glob("*")), [])
+
+    def use_test_bucket(self):
+        self.app.config.update(S3_BUCKET_NAME="test-photos", PRESIGNED_URL_EXPIRY=300)
+        client = Mock()
+        self.app.extensions["photo_s3"] = client
+        return client
+
+    def test_private_s3_photo(self):
+        client = self.use_test_bucket()
+        self.assertEqual(self.post().status_code, 303)
+        with self.app.app_context():
+            key = get_db().execute("SELECT photo_key FROM items").fetchone()[0]
+        self.assertRegex(key, r"^items/[0-9a-f]{32}\.jpg$")
+        put = client.put_object.call_args.kwargs
+        self.assertEqual(put["Bucket"], "test-photos")
+        self.assertEqual(put["Key"], key)
+        self.assertNotIn("ACL", put)
+        self.assertEqual(put["ContentType"], "image/jpeg")
+        with Image.open(BytesIO(put["Body"])) as image:
+            self.assertEqual(image.format, "JPEG")
+        self.assertFalse(self.photos.exists())
+        client.generate_presigned_url.return_value = "https://example.invalid/photo"
+        response = self.client.get("/items/1/photo")
+        self.assertEqual(response.location, "https://example.invalid/photo")
+        self.assertTrue(response.cache_control.no_store)
+        client.generate_presigned_url.assert_called_once_with(
+            "get_object", Params={"Bucket": "test-photos", "Key": key}, ExpiresIn=300)
+
+    def test_failed_upload_rolls_back_report(self):
+        client = self.use_test_bucket()
+        client.put_object.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "PutObject")
+        with self.assertLogs(self.app.logger, "ERROR"):
+            self.assertEqual(self.post().status_code, 503)
+        self.check_empty()
+
+    def test_commit_failure_logs_uploaded_key(self):
+        client = self.use_test_bucket()
+        with self.app.app_context(), get_db() as db:
+            db.executescript("""
+                CREATE TABLE audit (actor INTEGER REFERENCES users(id) DEFERRABLE INITIALLY DEFERRED);
+                CREATE TRIGGER fail_commit AFTER INSERT ON items
+                BEGIN INSERT INTO audit VALUES (999); END;
+            """)
+        with self.assertLogs(self.app.logger, "ERROR") as logs:
+            self.assertEqual(self.post().status_code, 503)
+        self.assertIn(client.put_object.call_args.kwargs["Key"], logs.output[0])
+        client.delete_object.assert_not_called()
+        self.check_empty()
+
+    def test_signing_error_and_invalid_key(self):
+        client = self.use_test_bucket()
+        self.assertEqual(self.post().status_code, 303)
+        client.generate_presigned_url.side_effect = NoCredentialsError()
+        with self.assertLogs(self.app.logger, "ERROR"):
+            self.assertEqual(self.client.get("/items/1/photo").status_code, 503)
+        with self.app.app_context(), get_db() as db:
+            db.execute("UPDATE items SET photo_key = 'items/../config/private.jpg'")
+        self.assertEqual(self.client.get("/items/1/photo").status_code, 404)
+        self.assertEqual(client.generate_presigned_url.call_count, 1)
 
     def test_lost_and_found_with_photos(self):
         for kind in ("lost", "found"):

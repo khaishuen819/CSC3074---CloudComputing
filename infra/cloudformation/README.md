@@ -29,7 +29,7 @@ Owner: Cloud Infrastructure Engineer
 | Security groups | Outbound rules of all 4 groups | No rule allows all traffic to `0.0.0.0/0` |
 
 ### Outputs for other stacks
-`VpcId`, `PublicSubnet1Id`, `PublicSubnet2Id`, `PrivateSubnet1Id`, `PrivateSubnet2Id`, `AlbSecurityGroupId`, `Ec2SecurityGroupId`, `RdsSecurityGroupId`, `EicSecurityGroupId`
+`VpcId`, `PublicSubnet1Id`, `PublicSubnet2Id`, `PrivateSubnet1Id`, `PrivateSubnet2Id`, `AlbSecurityGroupId`, `Ec2SecurityGroupId`, `RdsSecurityGroupId`, `VpceSecurityGroupId`
 
 Copy these into the parameters of the other stacks. They are also exported as `lostfound-<OutputName>`.
 

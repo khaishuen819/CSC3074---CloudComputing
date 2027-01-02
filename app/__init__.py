@@ -7,16 +7,22 @@ from pathlib import Path
 from flask import Flask
 
 from . import admin, db, reports
+from .aws_config import load_config
 
 
 def create_app():
     app = Flask(__name__)
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
         LOCAL_PHOTOS=Path(app.instance_path) / "items",
         MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # Photo plus multipart form fields.
         SESSION_COOKIE_SAMESITE="Lax",
     )
+    if os.environ.get("CONFIG_BUCKET") or os.environ.get("CONFIG_KEY"):
+        settings, s3 = load_config()
+        app.config.update(settings)
+        app.extensions["photo_s3"] = s3
+    else:
+        app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
     db.init_app(app)
     app.cli.add_command(admin.create_admin)
     app.register_blueprint(admin.bp)

@@ -4,6 +4,7 @@ import sqlite3
 from time import time
 
 import click
+import pymysql
 from flask import (
     Blueprint, abort, flash, g, redirect, render_template, request, session, url_for,
 )
@@ -21,7 +22,7 @@ SESSION_SECONDS = 3600
 @click.argument("username")
 @with_appcontext
 def create_admin(username):
-    """Create a new local administrator without changing existing accounts."""
+    """Create an administrator in the configured database."""
     username = username.strip()
     if not username or len(username) > 64 or not username.isprintable():
         raise click.ClickException("Choose a username of 1 to 64 printable characters.")
@@ -34,7 +35,7 @@ def create_admin(username):
         with db:
             db.execute("INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, 1)",
                        (username, generate_password_hash(password)))
-    except sqlite3.IntegrityError as error:
+    except (sqlite3.IntegrityError, pymysql.IntegrityError) as error:
         raise click.ClickException("Username already in use.") from error
     click.echo(f"Created admin account for {username}.")
 

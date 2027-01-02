@@ -1,6 +1,8 @@
 """Public listings and the lost/found reporting form."""
 
+import re
 import sqlite3
+import pymysql
 from datetime import datetime, timedelta
 from io import BytesIO
 from uuid import uuid4
@@ -10,6 +12,7 @@ from flask import (
     send_from_directory, url_for,
 )
 from PIL import Image, ImageOps
+from botocore.exceptions import BotoCoreError, ClientError
 
 from .db import get_db
 from .forms import ensure_csrf, valid_csrf
@@ -22,8 +25,9 @@ PAGE_SIZE = 12
 
 @bp.app_template_filter("campus_time")
 def campus_time(value):
-    # SQLite's CURRENT_TIMESTAMP is UTC. Sunway is UTC+8 year-round.
-    local = datetime.fromisoformat(value) + timedelta(hours=8)
+    # SQLite returns text and PyMySQL returns a datetime. Both use UTC.
+    utc = datetime.fromisoformat(value) if isinstance(value, str) else value
+    local = utc + timedelta(hours=8)
     return local.strftime("%d %b %Y, %I:%M %p")
 
 
@@ -58,7 +62,7 @@ def browse():
                         OR location LIKE :pattern ESCAPE '!')""")
     where = " WHERE " + " AND ".join(filters) if filters else ""
     db = get_db()
-    total = db.execute("SELECT COUNT(*) FROM items" + where, params).fetchone()[0]
+    total = db.execute("SELECT COUNT(*) AS total FROM items" + where, params).fetchone()["total"]
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     page = min(pages, max(1, request.args.get("page", 1, type=int)))
     items = db.execute(
@@ -92,22 +96,35 @@ def prepare_photo(upload):
 
 def save_report(fields, photo):
     db = get_db()
-    folder = current_app.config["LOCAL_PHOTOS"]
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{uuid4().hex}.jpg"
-    # If the write or database commit fails, don't leave an orphaned photo.
-    file = path.open("xb")
+    filename = f"{uuid4().hex}.jpg"
+    key = f"items/{filename}"
+    local_file = None
+    uploaded = False
     try:
-        with file:
-            file.write(photo)
         with db:
             db.execute(
                 """INSERT INTO items (item_type, title, location, description, photo_key)
                    VALUES (:item_type, :title, :location, :description, :photo_key)""",
-                {**fields, "photo_key": f"items/{path.name}"},
+                {**fields, "photo_key": key},
             )
+            # Commit the listing only after storage succeeds.
+            if current_app.config.get("S3_BUCKET_NAME"):
+                current_app.extensions["photo_s3"].put_object(
+                    Bucket=current_app.config["S3_BUCKET_NAME"], Key=key,
+                    Body=photo, ContentType="image/jpeg",
+                )
+                uploaded = True
+            else:
+                folder = current_app.config["LOCAL_PHOTOS"]
+                folder.mkdir(parents=True, exist_ok=True)
+                with (folder / filename).open("xb") as file:
+                    local_file = folder / filename
+                    file.write(photo)
     except Exception:
-        path.unlink(missing_ok=True)
+        if local_file is not None:
+            local_file.unlink(missing_ok=True)
+        if uploaded:
+            current_app.logger.error("Check S3 object after database commit error: %s", key)
         raise
 
 
@@ -142,7 +159,7 @@ def report():
         return show_form(fields, {"photo": str(error)}, 400)
     try:
         save_report(fields, photo)
-    except (OSError, sqlite3.Error):
+    except (OSError, sqlite3.Error, pymysql.MySQLError, BotoCoreError, ClientError):
         current_app.logger.exception("Report could not be saved")
         return show_form(fields, {"form": "We couldn't save your report. Please try again."}, 503)
     flash(f"Your report for {fields['title']} is live.")
@@ -159,5 +176,20 @@ def item_photo(item_id):
     row = get_db().execute("SELECT photo_key FROM items WHERE id = ?", (item_id,)).fetchone()
     if row is None or not row["photo_key"].startswith("items/"):
         abort(404)
+    if current_app.config.get("S3_BUCKET_NAME"):
+        key = row["photo_key"]
+        if not re.fullmatch(r"items/[0-9a-f]{32}\.jpg", key):
+            abort(404)
+        try:
+            url = current_app.extensions["photo_s3"].generate_presigned_url(
+                "get_object", Params={"Bucket": current_app.config["S3_BUCKET_NAME"], "Key": key},
+                ExpiresIn=current_app.config["PRESIGNED_URL_EXPIRY"],
+            )
+        except (BotoCoreError, ClientError):
+            current_app.logger.error("Could not sign photo for report %s", item_id)
+            abort(503)
+        response = redirect(url)
+        response.cache_control.no_store = True
+        return response
     return send_from_directory(current_app.config["LOCAL_PHOTOS"], row["photo_key"][6:],
                                mimetype="image/jpeg")

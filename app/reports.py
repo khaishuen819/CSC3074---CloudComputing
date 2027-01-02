@@ -171,6 +171,18 @@ def oversized_upload(error):
     return show_form({}, {"photo": "Choose a photo of 5 MB or less."}, 413)
 
 
+def _card_photo_key(s3, bucket, original):
+    # Only called after validating the database key. Lambda may still be running.
+    preview = original.replace("items/", "thumbnails/", 1)
+    try:
+        s3.head_object(Bucket=bucket, Key=preview)
+    except (ClientError, BotoCoreError):
+        # Missing keys can also return 403 when the role cannot list the bucket.
+        current_app.logger.debug("Preview unavailable, using original photo")
+        return original
+    return preview
+
+
 @bp.get("/items/<int:item_id>/photo")
 def item_photo(item_id):
     row = get_db().execute("SELECT photo_key FROM items WHERE id = ?", (item_id,)).fetchone()
@@ -180,9 +192,13 @@ def item_photo(item_id):
         key = row["photo_key"]
         if not re.fullmatch(r"items/[0-9a-f]{32}\.jpg", key):
             abort(404)
+        s3 = current_app.extensions["photo_s3"]
+        bucket = current_app.config["S3_BUCKET_NAME"]
+        if current_app.config["USE_THUMBNAILS"] and request.args.get("preview") == "1":
+            key = _card_photo_key(s3, bucket, key)
         try:
-            url = current_app.extensions["photo_s3"].generate_presigned_url(
-                "get_object", Params={"Bucket": current_app.config["S3_BUCKET_NAME"], "Key": key},
+            url = s3.generate_presigned_url(
+                "get_object", Params={"Bucket": bucket, "Key": key},
                 ExpiresIn=current_app.config["PRESIGNED_URL_EXPIRY"],
             )
         except (BotoCoreError, ClientError):

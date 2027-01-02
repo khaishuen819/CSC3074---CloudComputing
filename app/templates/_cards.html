@@ -1,7 +1,8 @@
 <div class="cards">
   {% for item in items %}
   <article>
-    <img src="{{ url_for('reports.item_photo', item_id=item.id) }}" alt="{{ item.title }}" loading="lazy">
+    <img src="{{ url_for('reports.item_photo', item_id=item.id, preview=1 if config.S3_BUCKET_NAME and config.USE_THUMBNAILS else none) }}"
+         alt="{{ item.title }}" loading="lazy">
     <div class="details">
       <span class="badge {{ item.item_type }}">{{ item.item_type|capitalize }}</span>
       {% if item.claimed_by != none %}<span class="badge">Claimed</span>{% endif %}

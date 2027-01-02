@@ -72,6 +72,47 @@ class ReportTest(unittest.TestCase):
         client.generate_presigned_url.assert_called_once_with(
             "get_object", Params={"Bucket": "test-photos", "Key": key}, ExpiresIn=300)
 
+    def test_cards_use_private_preview_only_when_enabled(self):
+        s3 = self.use_test_bucket()
+        s3.generate_presigned_url.return_value = "https://example.invalid/photo"
+        self.assertEqual(self.post().status_code, 303)
+        original = s3.put_object.call_args.kwargs["Key"]
+        preview = original.replace("items/", "thumbnails/")
+        self.app.config["USE_THUMBNAILS"] = False
+        self.assertNotIn(b"?preview=1", self.client.get("/items").data)
+        self.client.get("/items/1/photo?preview=1")
+        s3.head_object.assert_not_called()
+        self.app.config["USE_THUMBNAILS"] = True
+        self.assertIn(b"/items/1/photo?preview=1", self.client.get("/items").data)
+        response = self.client.get("/items/1/photo?preview=1")
+        self.assertTrue(response.cache_control.no_store)
+        s3.head_object.assert_called_once_with(Bucket="test-photos", Key=preview)
+        s3.generate_presigned_url.assert_called_with(
+            "get_object", Params={"Bucket": "test-photos", "Key": preview}, ExpiresIn=300)
+        self.client.get("/items/1/photo")
+        self.assertEqual(s3.head_object.call_count, 1)
+        self.assertEqual(s3.generate_presigned_url.call_args.kwargs["Params"]["Key"], original)
+
+    def test_missing_or_inaccessible_preview_uses_original(self):
+        s3 = self.use_test_bucket()
+        self.app.config["USE_THUMBNAILS"] = True
+        s3.generate_presigned_url.return_value = "https://example.invalid/photo"
+        self.assertEqual(self.post().status_code, 303)
+        original = s3.put_object.call_args.kwargs["Key"]
+        for code in ("403", "404", "503"):
+            with self.subTest(code=code):
+                s3.head_object.side_effect = ClientError({"Error": {"Code": code}}, "HeadObject")
+                response = self.client.get("/items/1/photo?preview=1")
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(s3.generate_presigned_url.call_args.kwargs["Params"]["Key"], original)
+
+    def test_local_photos_need_no_preview(self):
+        self.app.config["USE_THUMBNAILS"] = True
+        self.assertEqual(self.post().status_code, 303)
+        self.assertNotIn(b"?preview=1", self.client.get("/items").data)
+        with self.client.get("/items/1/photo?preview=1") as response:
+            self.assertEqual(response.mimetype, "image/jpeg")
+
     def test_failed_upload_rolls_back_report(self):
         client = self.use_test_bucket()
         client.put_object.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "PutObject")

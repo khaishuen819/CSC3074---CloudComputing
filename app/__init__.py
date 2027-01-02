@@ -14,6 +14,7 @@ def create_app():
     app = Flask(__name__)
     app.config.from_mapping(
         LOCAL_PHOTOS=Path(app.instance_path) / "items",
+        USE_THUMBNAILS=os.environ.get("USE_THUMBNAILS") == "1",
         MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # Photo plus multipart form fields.
         SESSION_COOKIE_SAMESITE="Lax",
     )
